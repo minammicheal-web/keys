@@ -1705,7 +1705,9 @@ function vReq(){
     h+='<div class="card req"><div class="rq-t"><b>'+esc(x.shop)+'</b><span class="tag">'+esc(prodName(x.app))+(x.plat?' · '+platName(x.plat):'')+'</span></div>'+
       '<div class="muted">'+esc(ago(x.ts))+'</div>'+
       '<div class="kv"><span>الموبايل</span><a href="tel:'+esc(x.phone)+'" dir="ltr">'+esc(x.phone)+'</a></div>'+
-      '<div class="kv"><span>رقم الجهاز</span><b dir="ltr">'+esc(x.dev)+'</b></div>'+histBox(hs,x.dev)+
+      '<div class="kv"><span>رقم الجهاز</span><b dir="ltr">'+esc(x.dev)+'</b></div>'+
+      '<label>اسم المحل في الترخيص</label><input class="rqName" data-id="'+x.id+'" value="'+esc(x.shop)+'" maxlength="80" autocomplete="off"><div class="hint">العميل كتبه كده — صحّحه لو محتاج. هيظهر في البرنامج وعلى الإيصالات ومينفعش يتغيّر بعد كده.</div>'+
+      '<div class="rqH" data-id="'+x.id+'">'+histBox(hs,x.dev)+'</div>'+
       (pr?'':'<p class="bad">مفيش مفتاح للتطبيق ده على الموبايل.</p>')+
       '<div class="btns"><button class="btn danger" data-a="deny" data-id="'+x.id+'">رفض</button><button class="btn" data-a="approve" data-id="'+x.id+'"'+(pr?'':' disabled')+'>موافقة</button></div></div>'});
   const recent=L?L.filter(x=>x.status!=='new').slice(0,8):[];
@@ -1774,7 +1776,8 @@ $('#bakfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
     o.products.forEach(p=>{if(!S.products.some(x=>x.id===p.id))S.products.push(p)});
     o.log.forEach(l=>{if(!S.log.some(x=>x.id===l.id))S.log.push(l)});S.log.sort((a,b)=>b.ts-a.ts);save();render();toast('اترجّعت النسخة')}catch(err){toast('الملف ده مش نسخة من Keys')}};
 
-document.addEventListener('input',e=>{if(e.target.id==='lq'){window.__kq=e.target.value;const p=e.target.selectionStart;render();const i=$('#lq');i.focus();try{i.setSelectionRange(p,p)}catch(x){}}});
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('rqName')){const x=(cloud.list||[]).find(r=>r.id===e.target.dataset.id),box=document.querySelector('.rqH[data-id="'+e.target.dataset.id+'"]');if(x&&box)box.innerHTML=histBox(history(e.target.value,x.phone,x.dev,x.id),x.dev);return}
+  if(e.target.id==='lq'){window.__kq=e.target.value;const p=e.target.selectionStart;render();const i=$('#lq');i.focus();try{i.setSelectionRange(p,p)}catch(x){}}});
 document.addEventListener('click',async e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   const th=e.target.closest('[data-th]');if(th){S.settings.theme=th.dataset.th;save();applyTheme();render();return}
@@ -1799,9 +1802,12 @@ document.addEventListener('click',async e=>{
     const code=await makeCode(prod,dev,shop);addLog({product:prod.id,shop,phone:ph,dev,how:'manual',code,note});
     $('#nDev').value=dev;$('#nHist').innerHTML='';$('#nOut').innerHTML=codeCard(code,dev,shop,prod.name);$('#nOut').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(a==='approve'){const x=(cloud.list||[]).find(r=>r.id===id),prod=x&&S.products.find(p=>p.id===x.app);if(!x||!prod)return;
+    const inp=document.querySelector('.rqName[data-id="'+id+'"]'),name=(inp?inp.value:x.shop).trim().replace(/\s+/g,' ');
+    if(!name)return toast('اكتب اسم المحل');
+    if(name!==x.shop){x.asked=x.shop;x.shop=name}
     const hs=history(x.shop,x.phone,x.dev,x.id);
     if(hs.some(h=>h.dev!==x.dev)){const ok=await ask('المحل ده اتفعّل قبل كده على جهاز تاني. توافق على الجهاز الجديد؟','موافقة');if(!ok)return}
-    b.disabled=true;const code=await makeCode(prod,x.dev,x.shop),ok=await answer(x.id,{status:'done',code,done:Date.now()});b.disabled=false;
+    b.disabled=true;const code=await makeCode(prod,x.dev,x.shop),ok=await answer(x.id,Object.assign({status:'done',code,done:Date.now()},x.asked?{shop:x.shop,asked:x.asked}:{}));b.disabled=false;
     if(!ok)return toast('مقدرتش أبعت الرد — اتأكد من النت');
     addLog({product:x.app,shop:x.shop,phone:x.phone||'',dev:x.dev,how:'online',code,req:x.id,plat:x.plat||''});
     x.status='done';x.code=code;x.done=Date.now();render();toast('اتفعّل '+x.shop);return}
