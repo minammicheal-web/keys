@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <title>Keys</title>
 <script>(function(){var l='';try{l=localStorage.getItem('keys-lang')||''}catch(e){}if(!l)l=/^ar/i.test(navigator.language||'')?'ar':'en';if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}})();</script>
-<script>try{var _t=(JSON.parse(localStorage.getItem('keys.v1')||'{}').settings||{}).theme;if(_t==='dark'||_t==='light')document.documentElement.setAttribute('data-theme',_t)}catch(e){}</script>
+<script>try{var _t=(JSON.parse(localStorage.getItem('keys.v1')||'{}').settings||{}).theme;var _d=_t==='dark'||(_t!=='light'&&(function(){try{if(window.Android&&Android.isDark)return Android.isDark()}catch(e){}return matchMedia('(prefers-color-scheme: dark)').matches})());document.documentElement.setAttribute('data-theme',_d?'dark':'light')}catch(e){}</script>
 <style>
 :root{
   --bg:#f1f4f9;--card:#fff;--text:#0a1a33;--muted:#55647c;--line:#e0e6ef;
@@ -1580,7 +1580,12 @@ function load(){let s={};try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch
   return Object.assign({products:[],log:[],settings:{theme:'auto'},cloudOk:false},s)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(''+t('مقدرتش أحفظ','Could not save')+'')}}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
-function applyTheme(){const t=S.settings.theme;if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme')}
+const deviceDark=()=>{try{if(window.Android&&Android.isDark)return !!Android.isDark()}catch(e){}try{return matchMedia('(prefers-color-scheme: dark)').matches}catch(e){return false}};
+function applyTheme(){const t=S.settings.theme,dark=t==='dark'||(t!=='light'&&deviceDark());
+ /* always explicit: the Android WebView reports light even when the phone is in dark mode */
+ document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',dark?'#071226':'#f1f4f9')}
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme())}catch(e){}
 const pad=n=>String(n).padStart(2,'0');
 const when=ts=>{const d=new Date(ts);return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()+' · '+pad(d.getHours())+':'+pad(d.getMinutes())};
 const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return EN?'just now':'دلوقتي';if(m<60)return EN?m+' min ago':'من '+m+' دقيقة';const h=Math.round(m/60);if(h<24)return EN?h+' h ago':'من '+h+' ساعة';const d=Math.round(h/24);return d<31?(EN?d+(d===1?' day ago':' days ago'):'من '+d+' يوم'):when(ts)};
