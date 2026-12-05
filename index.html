@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <title>Keys</title>
+<script>(function(){var l='';try{l=localStorage.getItem('keys-lang')||''}catch(e){}if(!l)l=/^ar/i.test(navigator.language||'')?'ar':'en';if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr'}})();</script>
 <script>try{var _t=(JSON.parse(localStorage.getItem('keys.v1')||'{}').settings||{}).theme;if(_t==='dark'||_t==='light')document.documentElement.setAttribute('data-theme',_t)}catch(e){}</script>
 <style>
 :root{
@@ -1570,22 +1571,24 @@ const go=()=>scan(document.body);if(document.body)go();document.addEventListener
    that customers send from the app (Firestore "activations" in the M3 Studio project). Everything is kept on this phone. */
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const EN=document.documentElement.lang==='en',t=(a,e)=>EN?e:a;
+const shareText=(prod,shop,dev,code)=>EN?prod+' activation code for '+shop+' (device '+dev+'):\n'+code:'كود تفعيل '+prod+' لـ '+shop+' (جهاز '+dev+'):\n'+code;
 const KEY='keys.v1', NAMES={store:'DayFit'};
 const A32='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 let S=load(), view='req', cloud={list:null,busy:false,err:''}, toastT, resolver=null;
 function load(){let s={};try{s=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   return Object.assign({products:[],log:[],settings:{theme:'auto'},cloudOk:false},s)}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('مقدرتش أحفظ')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(''+t('مقدرتش أحفظ','Could not save')+'')}}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function applyTheme(){const t=S.settings.theme;if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme')}
 const pad=n=>String(n).padStart(2,'0');
 const when=ts=>{const d=new Date(ts);return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear()+' · '+pad(d.getHours())+':'+pad(d.getMinutes())};
-const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return 'دلوقتي';if(m<60)return 'من '+m+' دقيقة';const h=Math.round(m/60);if(h<24)return 'من '+h+' ساعة';const d=Math.round(h/24);return d<31?'من '+d+' يوم':when(ts)};
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);if(m<1)return EN?'just now':'دلوقتي';if(m<60)return EN?m+' min ago':'من '+m+' دقيقة';const h=Math.round(m/60);if(h<24)return EN?h+' h ago':'من '+h+' ساعة';const d=Math.round(h/24);return d<31?(EN?d+(d===1?' day ago':' days ago'):'من '+d+' يوم'):when(ts)};
 const normName=s=>String(s||'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/^(محل|محلات|معرض)\s+/,'').replace(/\s+/g,' ');
 const normPh=s=>String(s||'').replace(/\D/g,'').slice(-9);
 const cleanDev=t=>{const c=String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return c.length===16&&[...c].every(x=>A32.includes(x))?c.match(/.{4}/g).join('-'):''};
 const prodName=id=>{const p=S.products.find(x=>x.id===id);return p?p.name:(NAMES[id]||id)};
-const platName=p=>p==='phone'?'موبايل':p==='computer'?'كمبيوتر':'';
+const platName=p=>p==='phone'?''+t('موبايل','phone')+'':p==='computer'?''+t('كمبيوتر','computer')+'':'';
 
 /* ---------- making a code: ECDSA P-256 signature of "<app>-full|<device>|<shop>" + "." + the shop name ---------- */
 const b64u=b=>{let s='';new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
@@ -1601,10 +1604,12 @@ function history(shop,phone,dev,skipReq){
   return S.log.filter(e=>e.req!==skipReq&&((dev&&e.dev===dev)||(p&&p.length>=8&&normPh(e.phone)===p)||(n&&normName(e.shop)===n))).sort((a,b)=>b.ts-a.ts);
 }
 function histBox(h,dev){
-  if(!h.length)return '<div class="hist ok">✅ أول مرة يتفعّل — مفيش تفعيلات قبل كده بنفس الاسم أو الرقم أو الجهاز.</div>';
-  const devs=[...new Set(h.map(e=>e.dev))],other=devs.filter(d=>d!==dev);
-  return '<div class="hist warn"><b>⚠ اتفعّل قبل كده '+h.length+(h.length===1?' مرة':' مرات')+(other.length?' على '+other.length+(other.length===1?' جهاز تاني':' أجهزة تانية'):' على نفس الجهاز')+'</b>'+
-    h.slice(0,5).map(e=>'<div class="hrow">'+esc(e.shop)+' · <span dir="ltr">'+esc(e.dev)+'</span> · '+esc(when(e.ts))+(e.dev===dev?' · نفس الجهاز':'')+'</div>').join('')+(h.length>5?'<div class="hrow">و'+(h.length-5)+' كمان…</div>':'')+'</div>';
+  if(!h.length)return '<div class="hist ok">✅ '+t('أول مرة يتفعّل — مفيش تفعيلات قبل كده بنفس الاسم أو الرقم أو الجهاز.','First activation: nothing before with this name, phone or device.')+'</div>';
+  const devs=[...new Set(h.map(e=>e.dev))],other=devs.filter(d=>d!==dev),n=h.length,o=other.length;
+  const head=EN?'Activated '+n+(n===1?' time':' times')+' before'+(o?' on '+o+(o===1?' other device':' other devices'):' on the same device')
+    :'اتفعّل قبل كده '+n+(n===1?' مرة':' مرات')+(o?' على '+o+(o===1?' جهاز تاني':' أجهزة تانية'):' على نفس الجهاز');
+  return '<div class="hist warn"><b>⚠ '+head+'</b>'+
+    h.slice(0,5).map(e=>'<div class="hrow"><bdi>'+esc(e.shop)+'</bdi> · <span dir="ltr">'+esc(e.dev)+'</span> · '+esc(when(e.ts))+(e.dev===dev?' · '+t('نفس الجهاز','same device'):'')+'</div>').join('')+(h.length>5?'<div class="hrow">'+(EN?'and '+(h.length-5)+' more…':'و'+(h.length-5)+' كمان…')+'</div>':'')+'</div>';
 }
 function addLog(e){S.log.unshift(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now()},e));save()}
 
@@ -1664,12 +1669,12 @@ async function refresh(quiet){
     if(added){S.log.sort((a,b)=>b.ts-a.ts);save()}
   }
   if(view==='req'||view==='log')render();
-  if(!quiet&&l&&l!=='denied')toast('اتحدّث');
+  if(!quiet&&l&&l!=='denied')toast(''+t('اتحدّث','Updated')+'');
 }
 
 /* ---------- screens ---------- */
-const TABS=[['req','الطلبات'],['new','كود جديد'],['log','السجل']];
-const TITLES={settings:'الإعدادات',more:'المزيد'};
+const TABS=[['req',''+t('الطلبات','Requests')+''],['new',''+t('كود جديد','New code')+''],['log',''+t('السجل','Log')+'']];
+const TITLES={settings:''+t('الإعدادات','Settings')+'',more:''+t('المزيد','More')+''};
 function buildTabs(){$('#tabs').innerHTML=TABS.map(t=>'<button class="tab" data-tab="'+t[0]+'" data-go="'+t[0]+'">'+t[1]+'</button>').join('')}
 const isTop=v=>v==='more'||TABS.some(t=>t[0]===v);
 function go(v){
@@ -1688,41 +1693,41 @@ function render(){
   $('#view').innerHTML=({req:vReq,new:vNew,log:vLog,settings:vSettings,more:()=>''})[view]();
   if(view==='new')newWire();
 }
-const noKeys=()=>'<div class="card"><h3>🔑 لسه مفيش مفاتيح</h3><p class="muted">حمّل ملف المفتاح السري (زي DayFit-activation-private-key.json) مرة واحدة، والتطبيق هيفتكره.</p><button class="btn full" data-a="addkey">تحميل ملف مفتاح</button></div>';
+const noKeys=()=>'<div class="card"><h3>🔑 '+t('لسه مفيش مفاتيح','No keys yet')+'</h3><p class="muted">'+t('حمّل ملف المفتاح السري (زي DayFit-activation-private-key.json) مرة واحدة، والتطبيق هيفتكره.','Load the secret key file (like DayFit-activation-private-key.json) once and the app keeps it.')+'</p><button class="btn full" data-a="addkey">'+t('تحميل ملف مفتاح','Load a key file')+'</button></div>';
 
 function vReq(){
   let h='';
   if(!S.products.length)h+=noKeys();
-  if(!S.cloudOk)return h+'<div class="card"><h3>🌐 الطلبات الأونلاين</h3><p class="muted">عشان الطلبات اللي العملاء بيبعتوها من البرنامج توصلك هنا، اربط التطبيق بالسيرفر مرة واحدة بكلمة السر.</p>'+
-    (cloud.err==='denied'?'<p class="bad">السيرفر رفض الاتصال — اكتب كلمة السر تاني.</p>':'')+
-    '<label>كلمة سر السيرفر</label><input id="sec" type="password" autocomplete="off" dir="ltr"><div class="btns"><button class="btn" data-a="connect">ربط</button></div></div>';
+  if(!S.cloudOk)return h+'<div class="card"><h3>🌐 '+t('الطلبات الأونلاين','Online requests')+'</h3><p class="muted">'+t('عشان الطلبات اللي العملاء بيبعتوها من البرنامج توصلك هنا، اربط التطبيق بالسيرفر مرة واحدة بكلمة السر.','To receive the requests customers send from the app, connect to the server once with its password.')+'</p>'+
+    (cloud.err==='denied'?'<p class="bad">'+t('السيرفر رفض الاتصال — اكتب كلمة السر تاني.','The server refused the connection. Type the password again.')+'</p>':'')+
+    '<label>'+t('كلمة سر السيرفر','Server password')+'</label><input id="sec" type="password" autocomplete="off" dir="ltr"><div class="btns"><button class="btn" data-a="connect">'+t('ربط','Connect')+'</button></div></div>';
   const L=cloud.list,newOnes=L?L.filter(x=>x.status==='new'):[];
-  h+='<div class="row-h"><h2 class="sec">طلبات مستنية'+(newOnes.length?' <span class="badge">'+newOnes.length+'</span>':'')+'</h2><button class="btn ghost sm" data-a="refresh">'+(cloud.busy?'…':'تحديث')+'</button></div>';
-  if(cloud.err==='net')h+='<div class="card"><p class="bad">مفيش إنترنت أو السيرفر مش متاح. دوس تحديث لما النت يرجع.</p></div>';
-  if(!L&&!cloud.err)return h+'<div class="empty">بيحمّل…</div>';
-  if(L&&!newOnes.length)h+='<div class="empty">مفيش طلبات جديدة.</div>';
+  h+='<div class="row-h"><h2 class="sec">'+t('طلبات مستنية','Waiting requests')+''+(newOnes.length?' <span class="badge">'+newOnes.length+'</span>':'')+'</h2><button class="btn ghost sm" data-a="refresh">'+(cloud.busy?'…':''+t('تحديث','Refresh')+'')+'</button></div>';
+  if(cloud.err==='net')h+='<div class="card"><p class="bad">'+t('مفيش إنترنت أو السيرفر مش متاح. دوس تحديث لما النت يرجع.','No internet or the server is down. Tap Refresh when you are back online.')+'</p></div>';
+  if(!L&&!cloud.err)return h+'<div class="empty">'+t('بيحمّل…','Loading…')+'</div>';
+  if(L&&!newOnes.length)h+='<div class="empty">'+t('مفيش طلبات جديدة.','No new requests.')+'</div>';
   newOnes.forEach(x=>{const hs=history(x.shop,x.phone,x.dev,x.id),pr=S.products.find(p=>p.id===x.app);
-    h+='<div class="card req"><div class="rq-t"><b>'+esc(x.shop)+'</b><span class="tag">'+esc(prodName(x.app))+(x.plat?' · '+platName(x.plat):'')+'</span></div>'+
+    h+='<div class="card req"><div class="rq-t"><b><bdi>'+esc(x.shop)+'</bdi></b><span class="tag">'+esc(prodName(x.app))+(x.plat?' · '+platName(x.plat):'')+'</span></div>'+
       '<div class="muted">'+esc(ago(x.ts))+'</div>'+
-      '<div class="kv"><span>الموبايل</span><a href="tel:'+esc(x.phone)+'" dir="ltr">'+esc(x.phone)+'</a></div>'+
-      '<div class="kv"><span>رقم الجهاز</span><b dir="ltr">'+esc(x.dev)+'</b></div>'+
-      '<label>اسم المحل في الترخيص</label><input class="rqName" data-id="'+x.id+'" value="'+esc(x.shop)+'" maxlength="80" autocomplete="off"><div class="hint">العميل كتبه كده — صحّحه لو محتاج. هيظهر في البرنامج وعلى الإيصالات ومينفعش يتغيّر بعد كده.</div>'+
+      '<div class="kv"><span>'+t('الموبايل','Phone')+'</span><a href="tel:'+esc(x.phone)+'" dir="ltr">'+esc(x.phone)+'</a></div>'+
+      '<div class="kv"><span>'+t('رقم الجهاز','Device number')+'</span><b dir="ltr">'+esc(x.dev)+'</b></div>'+
+      '<label>'+t('اسم المحل في الترخيص','Shop name in the license')+'</label><input class="rqName" dir="auto" data-id="'+x.id+'" value="'+esc(x.shop)+'" maxlength="80" autocomplete="off"><div class="hint">'+t('العميل كتبه كده — صحّحه لو محتاج. هيظهر في البرنامج وعلى الإيصالات ومينفعش يتغيّر بعد كده.','As the customer typed it. Correct it if needed: it shows in the app and on receipts and cannot be changed later.')+'</div>'+
       '<div class="rqH" data-id="'+x.id+'">'+histBox(hs,x.dev)+'</div>'+
-      (pr?'':'<p class="bad">مفيش مفتاح للتطبيق ده على الموبايل.</p>')+
-      '<div class="btns"><button class="btn danger" data-a="deny" data-id="'+x.id+'">رفض</button><button class="btn" data-a="approve" data-id="'+x.id+'"'+(pr?'':' disabled')+'>موافقة</button></div></div>'});
+      (pr?'':'<p class="bad">'+t('مفيش مفتاح للتطبيق ده على الموبايل.','No key for this app on this phone.')+'</p>')+
+      '<div class="btns"><button class="btn danger" data-a="deny" data-id="'+x.id+'">'+t('رفض','Decline')+'</button><button class="btn" data-a="approve" data-id="'+x.id+'"'+(pr?'':' disabled')+'>'+t('موافقة','Approve')+'</button></div></div>'});
   const recent=L?L.filter(x=>x.status!=='new').slice(0,8):[];
-  if(recent.length)h+='<h2 class="sec">آخر الردود</h2><div class="menu">'+recent.map(x=>'<button data-a="openreq" data-id="'+x.id+'"><span class="ic">'+(x.status==='done'?'✅':'⛔')+'</span><span class="tx"><b>'+esc(x.shop)+'</b><small>'+(x.status==='done'?'اتفعّل':'اترفض'+(x.why?': '+esc(x.why):''))+' · '+esc(ago(x.done||x.ts))+'</small></span><span class="go">›</span></button>').join('')+'</div>';
+  if(recent.length)h+='<h2 class="sec">'+t('آخر الردود','Latest answers')+'</h2><div class="menu">'+recent.map(x=>'<button data-a="openreq" data-id="'+x.id+'"><span class="ic">'+(x.status==='done'?'✅':'⛔')+'</span><span class="tx"><b><bdi>'+esc(x.shop)+'</bdi></b><small>'+(x.status==='done'?''+t('اتفعّل','Activated')+'':''+t('اترفض','Declined')+''+(x.why?': '+esc(x.why):''))+' · '+esc(ago(x.done||x.ts))+'</small></span><span class="go">›</span></button>').join('')+'</div>';
   return h;
 }
 function vNew(){
   if(!S.products.length)return noKeys();
   const one=S.products.length===1;
-  return '<div class="card">'+(one?'<div class="muted">التطبيق: <b>'+esc(S.products[0].name)+'</b></div>':'<label>التطبيق</label><div class="seg" id="nProd">'+S.products.map((p,i)=>'<button type="button" data-p="'+p.id+'" class="'+(i===0?'on':'')+'">'+esc(p.name)+'</button>').join('')+'</div>')+
-    '<label>رقم جهاز العميل</label><input id="nDev" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="text-align:center;font-weight:700;letter-spacing:1px">'+
-    '<label>اسم المحل</label><input id="nShop" autocomplete="off" maxlength="80"><div class="hint">بيظهر في البرنامج وعلى الإيصالات، ومينفعش العميل يغيّره.</div>'+
-    '<label>رقم الموبايل (اختياري)</label><input id="nPh" dir="ltr" inputmode="tel" autocomplete="off">'+
-    '<label>ملاحظة (اختياري)</label><input id="nNote" autocomplete="off">'+
-    '<div id="nHist"></div><div class="btns"><button class="btn full" data-a="make">اعمل كود التفعيل</button></div></div><div id="nOut"></div>';
+  return '<div class="card">'+(one?'<div class="muted">'+t('التطبيق:','App:')+' <b>'+esc(S.products[0].name)+'</b></div>':'<label>'+t('التطبيق','App')+'</label><div class="seg" id="nProd">'+S.products.map((p,i)=>'<button type="button" data-p="'+p.id+'" class="'+(i===0?'on':'')+'">'+esc(p.name)+'</button>').join('')+'</div>')+
+    '<label>'+t('رقم جهاز العميل','Customer device number')+'</label><input id="nDev" dir="ltr" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="text-align:center;font-weight:700;letter-spacing:1px">'+
+    '<label>'+t('اسم المحل','Shop name')+'</label><input id="nShop" dir="auto" autocomplete="off" maxlength="80"><div class="hint">'+t('بيظهر في البرنامج وعلى الإيصالات، ومينفعش العميل يغيّره.','Shows in the app and on receipts; the customer cannot change it.')+'</div>'+
+    '<label>'+t('رقم الموبايل (اختياري)','Phone number (optional)')+'</label><input id="nPh" dir="ltr" inputmode="tel" autocomplete="off">'+
+    '<label>'+t('ملاحظة (اختياري)','Note (optional)')+'</label><input id="nNote" dir="auto" autocomplete="off">'+
+    '<div id="nHist"></div><div class="btns"><button class="btn full" data-a="make">'+t('اعمل كود التفعيل','Make the activation code')+'</button></div></div><div id="nOut"></div>';
 }
 function newWire(){
   const upd=()=>{const dev=cleanDev($('#nDev').value),shop=$('#nShop').value.trim(),ph=$('#nPh').value.trim();
@@ -1731,55 +1736,57 @@ function newWire(){
   const sg=$('#nProd');if(sg)sg.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;sg.querySelectorAll('button').forEach(x=>{if(x.classList.contains('on')!==(x===b))x.classList.toggle('on',x===b)})});
 }
 function codeCard(code,dev,shop,prod){
-  const text='كود تفعيل '+prod+' لـ '+shop+' (جهاز '+dev+'):\n'+code;
-  return '<div class="card"><h3>✅ الكود جاهز</h3><div class="muted">'+esc(shop)+' · <span dir="ltr">'+esc(dev)+'</span></div><textarea readonly class="code" id="cOut">'+esc(code)+'</textarea>'+
-    '<div class="btns"><button class="btn ghost" data-a="copy">نسخ الكود</button><button class="btn" data-a="share" data-t="'+esc(text)+'">إرسال</button></div></div>';
+  const text=shareText(prod,shop,dev,code);
+  return '<div class="card"><h3>✅ '+t('الكود جاهز','Code ready')+'</h3><div class="muted">'+esc(shop)+' · <span dir="ltr">'+esc(dev)+'</span></div><textarea readonly class="code" id="cOut">'+esc(code)+'</textarea>'+
+    '<div class="btns"><button class="btn ghost" data-a="copy">'+t('نسخ الكود','Copy code')+'</button><button class="btn" data-a="share" data-t="'+esc(text)+'">'+t('إرسال','Send')+'</button></div></div>';
 }
 function vLog(){
-  if(!S.log.length)return '<div class="empty">لسه مفيش تفعيلات.</div>';
+  if(!S.log.length)return '<div class="empty">'+t('لسه مفيش تفعيلات.','No activations yet.')+'</div>';
   const q=(window.__kq||'').trim(),n=normName(q),p=normPh(q);
   const list=S.log.filter(e=>!q||normName(e.shop).includes(n)||(p.length>=4&&normPh(e.phone).includes(p))||e.dev.includes(q.toUpperCase()));
   const shops=new Set(S.log.map(e=>normName(e.shop))).size;
-  return '<div class="stats"><div><b>'+S.log.length+'</b><small>تفعيل</small></div><div><b>'+shops+'</b><small>محل</small></div><div><b>'+S.log.filter(e=>e.how==='online').length+'</b><small>أونلاين</small></div></div>'+
-    '<input id="lq" placeholder="دوّر باسم المحل أو الموبايل أو رقم الجهاز" value="'+esc(q)+'" autocomplete="off">'+
+  return '<div class="stats"><div><b>'+S.log.length+'</b><small>'+t('تفعيل','activations')+'</small></div><div><b>'+shops+'</b><small>'+t('محل','shops')+'</small></div><div><b>'+S.log.filter(e=>e.how==='online').length+'</b><small>'+t('أونلاين','online')+'</small></div></div>'+
+    '<input id="lq" dir="auto" placeholder="'+t('دوّر باسم المحل أو الموبايل أو رقم الجهاز','Search by shop, phone or device number')+'" value="'+esc(q)+'" autocomplete="off">'+
     (list.length?'<div class="menu" style="margin-top:12px">'+list.map(e=>{const c=history(e.shop,e.phone,'',null).length;
-      return '<button data-a="openlog" data-id="'+e.id+'"><span class="ic">'+(e.how==='online'?'🌐':'🔑')+'</span><span class="tx"><b>'+esc(e.shop)+(c>1?' <span class="badge">'+c+'</span>':'')+'</b><small><span dir="ltr">'+esc(e.dev)+'</span> · '+esc(prodName(e.product))+' · '+esc(when(e.ts))+'</small></span><span class="go">›</span></button>'}).join('')+'</div>':'<div class="empty">مفيش نتايج.</div>');
+      return '<button data-a="openlog" data-id="'+e.id+'"><span class="ic">'+(e.how==='online'?'🌐':'🔑')+'</span><span class="tx"><b><bdi>'+esc(e.shop)+'</bdi>'+(c>1?' <span class="badge">'+c+'</span>':'')+'</b><small><span dir="ltr">'+esc(e.dev)+'</span> · '+esc(prodName(e.product))+' · '+esc(when(e.ts))+'</small></span><span class="go">›</span></button>'}).join('')+'</div>':'<div class="empty">'+t('مفيش نتايج.','No results.')+'</div>');
 }
 function vSettings(){
   const th=S.settings.theme;
-  return '<h2 class="sec">المفاتيح</h2><div class="menu">'+S.products.map(p=>'<button data-a="openkey" data-id="'+p.id+'"><span class="ic">🔑</span><span class="tx"><b>'+esc(p.name)+'</b><small>'+esc(p.id)+'</small></span><span class="go">›</span></button>').join('')+
-    '<button data-a="addkey"><span class="ic">➕</span><span class="tx"><b>إضافة مفتاح</b><small>ملف .json فيه المفتاح السري للتطبيق</small></span><span class="go">›</span></button></div>'+
-    '<h2 class="sec">السيرفر</h2><div class="menu"><button data-a="server"><span class="ic">🌐</span><span class="tx"><b>الطلبات الأونلاين</b><small>'+(S.cloudOk?'مربوط':'مش مربوط')+'</small></span><span class="go">›</span></button></div>'+
-    '<h2 class="sec">الشكل</h2><div class="card"><div class="seg" id="thSeg">'+[['auto','زي الموبايل'],['light','فاتح'],['dark','داكن']].map(t=>'<button type="button" data-th="'+t[0]+'" class="'+(th===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div></div>'+
-    '<h2 class="sec">البيانات</h2><div class="menu"><button data-a="export"><span class="ic">💾</span><span class="tx"><b>نسخة احتياطية</b><small>السجل والمفاتيح في ملف — خلّيه في مكان أمين</small></span><span class="go">›</span></button>'+
-    '<button data-a="import"><span class="ic">📂</span><span class="tx"><b>استرجاع نسخة</b><small>بيرجّع السجل والمفاتيح من ملف</small></span><span class="go">›</span></button></div>'+
-    '<h2 class="sec">الدعم</h2><div class="menu"><button data-m3fb><span class="ic">🎧</span><span class="tx"><b>خدمة العملاء</b><small>مشكلة أو اقتراح</small></span><span class="go">›</span></button></div>';
+  return '<h2 class="sec">'+t('المفاتيح','Keys')+'</h2><div class="menu">'+S.products.map(p=>'<button data-a="openkey" data-id="'+p.id+'"><span class="ic">🔑</span><span class="tx"><b>'+esc(p.name)+'</b><small>'+esc(p.id)+'</small></span><span class="go">›</span></button>').join('')+
+    '<button data-a="addkey"><span class="ic">➕</span><span class="tx"><b>'+t('إضافة مفتاح','Add a key')+'</b><small>'+t('ملف .json فيه المفتاح السري للتطبيق','A .json file with the app\'s secret key')+'</small></span><span class="go">›</span></button></div>'+
+    '<h2 class="sec">'+t('السيرفر','Server')+'</h2><div class="menu"><button data-a="server"><span class="ic">🌐</span><span class="tx"><b>'+t('الطلبات الأونلاين','Online requests')+'</b><small>'+(S.cloudOk?''+t('مربوط','Connected')+'':''+t('مش مربوط','Not connected')+'')+'</small></span><span class="go">›</span></button></div>'+
+    '<h2 class="sec">'+t('اللغة','Language')+'</h2><div class="card"><div class="seg" id="lgSeg">'+[['ar','العربية'],['en','English']].map(l=>'<button type="button" data-lg="'+l[0]+'" class="'+((EN?'en':'ar')===l[0]?'on':'')+'">'+l[1]+'</button>').join('')+'</div></div>'+
+    '<h2 class="sec">'+t('الشكل','Appearance')+'</h2><div class="card"><div class="seg" id="thSeg">'+[['auto',''+t('زي الموبايل','Auto')+''],['light',''+t('فاتح','Light')+''],['dark',''+t('داكن','Dark')+'']].map(t=>'<button type="button" data-th="'+t[0]+'" class="'+(th===t[0]?'on':'')+'">'+t[1]+'</button>').join('')+'</div></div>'+
+    '<h2 class="sec">'+t('البيانات','Data')+'</h2><div class="menu"><button data-a="export"><span class="ic">💾</span><span class="tx"><b>'+t('نسخة احتياطية','Backup')+'</b><small>'+t('السجل والمفاتيح في ملف — خلّيه في مكان أمين','The log and keys in a file; keep it somewhere safe')+'</small></span><span class="go">›</span></button>'+
+    '<button data-a="import"><span class="ic">📂</span><span class="tx"><b>'+t('استرجاع نسخة','Restore a backup')+'</b><small>'+t('بيرجّع السجل والمفاتيح من ملف','Brings back the log and keys from a file')+'</small></span><span class="go">›</span></button></div>'+
+    '<h2 class="sec">'+t('الدعم','Support')+'</h2><div class="menu"><button data-m3fb><span class="ic">🎧</span><span class="tx"><b>'+t('خدمة العملاء','Customer support')+'</b><small>'+t('مشكلة أو اقتراح','A problem or a suggestion')+'</small></span><span class="go">›</span></button></div>';
 }
 
 /* ---------- sheets ---------- */
 function openModal(h){const m=$('#modal'),sh=$('#sheet');sh.innerHTML=h;if(!m.classList.contains('show'))m.classList.add('show');sh.scrollTop=0}
 function closeModal(){$('#modal').classList.remove('show');$('#sheet').innerHTML='';if(resolver){const r=resolver;resolver=null;r(null)}}
-function ask(msg,ok,input){return new Promise(res=>{openModal('<h3>'+esc(msg)+'</h3>'+(input?'<label>'+esc(input)+'</label><input id="askIn" autocomplete="off">':'')+'<div class="btns"><button class="btn ghost" data-a="ask-no">إلغاء</button><button class="btn danger" data-a="ask-yes">'+esc(ok)+'</button></div>');resolver=res})}
+function ask(msg,ok,input){return new Promise(res=>{openModal('<h3>'+esc(msg)+'</h3>'+(input?'<label>'+esc(input)+'</label><input id="askIn" dir="auto" autocomplete="off">':'')+'<div class="btns"><button class="btn ghost" data-a="ask-no">'+t('إلغاء','Cancel')+'</button><button class="btn danger" data-a="ask-yes">'+esc(ok)+'</button></div>');resolver=res})}
 
 async function addKeyFile(f){
   try{let v=JSON.parse(await f.text());const app=v.app||'',name=NAMES[app]||app;let j=v.jwk||v;
     if(!app||!j.d||j.crv!=='P-256')throw 0;
     const p={id:app,name:name||app,prefix:app+'-full',jwk:{kty:'EC',crv:'P-256',x:j.x,y:j.y,d:j.d}};
     await crypto.subtle.importKey('jwk',p.jwk,{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
-    S.products=S.products.filter(x=>x.id!==app).concat(p);save();render();toast('اتحمّل مفتاح '+p.name);
-  }catch(e){toast('الملف ده مش ملف مفتاح صالح')}
+    S.products=S.products.filter(x=>x.id!==app).concat(p);save();render();toast(t('اتحمّل مفتاح ','Key loaded: ')+p.name);
+  }catch(e){toast(''+t('الملف ده مش ملف مفتاح صالح','This is not a valid key file')+'')}
 }
 $('#keyfile').onchange=e=>{const f=e.target.files[0];if(f)addKeyFile(f);e.target.value=''};
 $('#bakfile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());if(!o.keysBackup)throw 0;
-    const ok=await ask('ترجّع النسخة دي؟ السجل الحالي هيتدمج معاها.','استرجاع');if(!ok)return;
+    const ok=await ask(''+t('ترجّع النسخة دي؟ السجل الحالي هيتدمج معاها.','Restore this backup? The current log will be merged with it.')+'',''+t('استرجاع','Restore')+'');if(!ok)return;
     o.products.forEach(p=>{if(!S.products.some(x=>x.id===p.id))S.products.push(p)});
-    o.log.forEach(l=>{if(!S.log.some(x=>x.id===l.id))S.log.push(l)});S.log.sort((a,b)=>b.ts-a.ts);save();render();toast('اترجّعت النسخة')}catch(err){toast('الملف ده مش نسخة من Keys')}};
+    o.log.forEach(l=>{if(!S.log.some(x=>x.id===l.id))S.log.push(l)});S.log.sort((a,b)=>b.ts-a.ts);save();render();toast(''+t('اترجّعت النسخة','Backup restored')+'')}catch(err){toast(''+t('الملف ده مش نسخة من Keys','This file is not a Keys backup')+'')}};
 
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('rqName')){const x=(cloud.list||[]).find(r=>r.id===e.target.dataset.id),box=document.querySelector('.rqH[data-id="'+e.target.dataset.id+'"]');if(x&&box)box.innerHTML=histBox(history(e.target.value,x.phone,x.dev,x.id),x.dev);return}
   if(e.target.id==='lq'){window.__kq=e.target.value;const p=e.target.selectionStart;render();const i=$('#lq');i.focus();try{i.setSelectionRange(p,p)}catch(x){}}});
 document.addEventListener('click',async e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+  const lg=e.target.closest('[data-lg]');if(lg){if((EN?'en':'ar')!==lg.dataset.lg){try{localStorage.setItem('keys-lang',lg.dataset.lg)}catch(x){}try{window.Android&&Android.setLang&&Android.setLang(lg.dataset.lg)}catch(x){}location.reload()}return}
   const th=e.target.closest('[data-th]');if(th){S.settings.theme=th.dataset.th;save();applyTheme();render();return}
   if(e.target.id==='modal'){closeModal();return}
   if(e.target.id==='back'){history.back();return}
@@ -1789,54 +1796,56 @@ document.addEventListener('click',async e=>{
   if(a==='addkey'){$('#keyfile').click();return}
   if(a==='import'){$('#bakfile').click();return}
   if(a==='refresh'){refresh();return}
-  if(a==='connect'||a==='doconnect'){const v=($('#sec')||{}).value||'';if(!v.trim())return toast('اكتب كلمة السر');b.disabled=true;const r=await connect(v.trim());b.disabled=false;
-    if(r==='ok'){closeModal();toast('اتربط بالسيرفر');cloud.err='';render();refresh(true)}else toast(r==='net'?'مفيش إنترنت':'كلمة السر غلط، أو قواعد Firebase لسه متحدّثتش');return}
-  if(a==='server'){openModal('<h3>🌐 الطلبات الأونلاين</h3><p class="muted">'+(S.cloudOk?'التطبيق مربوط بالسيرفر وبيستقبل الطلبات.':'التطبيق مش مربوط.')+'</p><label>كلمة سر السيرفر</label><input id="sec" type="password" dir="ltr" autocomplete="off"><div class="btns"><button class="btn ghost" data-a="close">إغلاق</button><button class="btn" data-a="doconnect">'+(S.cloudOk?'اربط تاني':'ربط')+'</button></div>');return}
-  if(a==='copy'){const t=$('#cOut');try{await navigator.clipboard.writeText(t.value);toast('اتنسخ')}catch(x){t.select();document.execCommand('copy');toast('اتنسخ')}return}
-  if(a==='share'){const t=b.dataset.t;if(window.Android&&Android.share)Android.share(t);else{try{await navigator.clipboard.writeText(t);toast('اتنسخ')}catch(x){}}return}
+  if(a==='connect'||a==='doconnect'){const v=($('#sec')||{}).value||'';if(!v.trim())return toast(''+t('اكتب كلمة السر','Type the password')+'');b.disabled=true;const r=await connect(v.trim());b.disabled=false;
+    if(r==='ok'){closeModal();toast(''+t('اتربط بالسيرفر','Connected to the server')+'');cloud.err='';render();refresh(true)}else toast(r==='net'?''+t('مفيش إنترنت','No internet')+'':''+t('كلمة السر غلط، أو قواعد Firebase لسه متحدّثتش','Wrong password, or the Firebase rules are not updated yet')+'');return}
+  if(a==='server'){openModal('<h3>🌐 '+t('الطلبات الأونلاين','Online requests')+'</h3><p class="muted">'+(S.cloudOk?''+t('التطبيق مربوط بالسيرفر وبيستقبل الطلبات.','The app is connected to the server and receives requests.')+'':''+t('التطبيق مش مربوط.','The app is not connected.')+'')+'</p><label>'+t('كلمة سر السيرفر','Server password')+'</label><input id="sec" type="password" dir="ltr" autocomplete="off"><div class="btns"><button class="btn ghost" data-a="close">'+t('إغلاق','Close')+'</button><button class="btn" data-a="doconnect">'+(S.cloudOk?''+t('اربط تاني','Connect again')+'':''+t('ربط','Connect')+'')+'</button></div>');return}
+  if(a==='copy'){const t=$('#cOut');try{await navigator.clipboard.writeText(t.value);toast(''+t('اتنسخ','Copied')+'')}catch(x){t.select();document.execCommand('copy');toast(''+t('اتنسخ','Copied')+'')}return}
+  if(a==='share'){const t=b.dataset.t;if(window.Android&&Android.share)Android.share(t);else{try{await navigator.clipboard.writeText(t);toast(''+t('اتنسخ','Copied')+'')}catch(x){}}return}
   if(a==='make'){
     const pid=(document.querySelector('#nProd .on')||{}).dataset?.p||S.products[0].id,prod=S.products.find(p=>p.id===pid);
     const dev=cleanDev($('#nDev').value),shop=$('#nShop').value.trim(),ph=$('#nPh').value.trim(),note=$('#nNote').value.trim();
-    if(!dev)return toast('رقم الجهاز لازم يكون 16 حرف ورقم زي اللي ظاهر عند العميل');
-    if(!shop)return toast('اكتب اسم المحل');
+    if(!dev)return toast(''+t('رقم الجهاز لازم يكون 16 حرف ورقم زي اللي ظاهر عند العميل','The device number must be 16 letters and digits, as shown to the customer')+'');
+    if(!shop)return toast(''+t('اكتب اسم المحل','Type the shop name')+'');
     const code=await makeCode(prod,dev,shop);addLog({product:prod.id,shop,phone:ph,dev,how:'manual',code,note});
     $('#nDev').value=dev;$('#nHist').innerHTML='';$('#nOut').innerHTML=codeCard(code,dev,shop,prod.name);$('#nOut').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(a==='approve'){const x=(cloud.list||[]).find(r=>r.id===id),prod=x&&S.products.find(p=>p.id===x.app);if(!x||!prod)return;
     const inp=document.querySelector('.rqName[data-id="'+id+'"]'),name=(inp?inp.value:x.shop).trim().replace(/\s+/g,' ');
-    if(!name)return toast('اكتب اسم المحل');
+    if(!name)return toast(''+t('اكتب اسم المحل','Type the shop name')+'');
     if(name!==x.shop){x.asked=x.shop;x.shop=name}
     const hs=history(x.shop,x.phone,x.dev,x.id);
-    if(hs.some(h=>h.dev!==x.dev)){const ok=await ask('المحل ده اتفعّل قبل كده على جهاز تاني. توافق على الجهاز الجديد؟','موافقة');if(!ok)return}
+    if(hs.some(h=>h.dev!==x.dev)){const ok=await ask(t('المحل ده اتفعّل قبل كده على جهاز تاني. توافق على الجهاز الجديد؟','This shop was activated before on another device. Approve the new device?'),t('موافقة','Approve'));if(!ok)return}
     b.disabled=true;const code=await makeCode(prod,x.dev,x.shop),ok=await answer(x.id,Object.assign({status:'done',code,done:Date.now()},x.asked?{shop:x.shop,asked:x.asked}:{}));b.disabled=false;
-    if(!ok)return toast('مقدرتش أبعت الرد — اتأكد من النت');
+    if(!ok)return toast(''+t('مقدرتش أبعت الرد — اتأكد من النت','Could not send the answer. Check the internet')+'');
     addLog({product:x.app,shop:x.shop,phone:x.phone||'',dev:x.dev,how:'online',code,req:x.id,plat:x.plat||''});
-    x.status='done';x.code=code;x.done=Date.now();render();toast('اتفعّل '+x.shop);return}
+    x.status='done';x.code=code;x.done=Date.now();render();toast(t('اتفعّل ','Activated: ')+x.shop);return}
   if(a==='deny'){const x=(cloud.list||[]).find(r=>r.id===id);if(!x)return;
-    const why=await ask('رفض طلب '+x.shop+'؟','رفض','السبب (هيظهر للعميل، اختياري)');if(!why)return;
-    const ok=await answer(x.id,{status:'denied',why:why===true?'':why,done:Date.now()});if(!ok)return toast('مقدرتش أبعت الرد — اتأكد من النت');
-    x.status='denied';x.why=why===true?'':why;x.done=Date.now();render();toast('اترفض');return}
+    const why=await ask(EN?'Decline the request from '+x.shop+'?':'رفض طلب '+x.shop+'؟',t('رفض','Decline'),t('السبب (هيظهر للعميل، اختياري)','Reason (the customer sees it, optional)'));if(!why)return;
+    const ok=await answer(x.id,{status:'denied',why:why===true?'':why,done:Date.now()});if(!ok)return toast(''+t('مقدرتش أبعت الرد — اتأكد من النت','Could not send the answer. Check the internet')+'');
+    x.status='denied';x.why=why===true?'':why;x.done=Date.now();render();toast(''+t('اترفض','Declined')+'');return}
   if(a==='openreq'){const x=(cloud.list||[]).find(r=>r.id===id);if(!x)return;
-    openModal('<h3>'+esc(x.shop)+'</h3><div class="kv"><span>الحالة</span><b>'+(x.status==='done'?'اتفعّل':'اترفض')+'</b></div><div class="kv"><span>الموبايل</span><span dir="ltr">'+esc(x.phone)+'</span></div><div class="kv"><span>رقم الجهاز</span><b dir="ltr">'+esc(x.dev)+'</b></div><div class="kv"><span>الطلب</span><span>'+esc(when(x.ts))+'</span></div>'+(x.why?'<div class="kv"><span>السبب</span><span>'+esc(x.why)+'</span></div>':'')+'<div class="btns"><button class="btn ghost" data-a="close">إغلاق</button></div>');return}
+    openModal('<h3><bdi>'+esc(x.shop)+'</bdi></h3><div class="kv"><span>'+t('الحالة','Status')+'</span><b>'+(x.status==='done'?''+t('اتفعّل','Activated')+'':''+t('اترفض','Declined')+'')+'</b></div><div class="kv"><span>'+t('الموبايل','Phone')+'</span><span dir="ltr">'+esc(x.phone)+'</span></div><div class="kv"><span>'+t('رقم الجهاز','Device number')+'</span><b dir="ltr">'+esc(x.dev)+'</b></div><div class="kv"><span>'+t('الطلب','Requested')+'</span><span>'+esc(when(x.ts))+'</span></div>'+(x.why?'<div class="kv"><span>'+t('السبب','Reason')+'</span><span>'+esc(x.why)+'</span></div>':'')+'<div class="btns"><button class="btn ghost" data-a="close">'+t('إغلاق','Close')+'</button></div>');return}
   if(a==='openlog'){const l=S.log.find(x=>x.id===id);if(!l)return;const hs=history(l.shop,l.phone,'',null);
-    openModal('<h3>'+esc(l.shop)+'</h3><div class="kv"><span>التطبيق</span><b>'+esc(prodName(l.product))+'</b></div><div class="kv"><span>رقم الجهاز</span><b dir="ltr">'+esc(l.dev)+'</b></div>'+(l.phone?'<div class="kv"><span>الموبايل</span><a href="tel:'+esc(l.phone)+'" dir="ltr">'+esc(l.phone)+'</a></div>':'')+
-      '<div class="kv"><span>التاريخ</span><span>'+esc(when(l.ts))+'</span></div><div class="kv"><span>الطريقة</span><span>'+(l.how==='online'?'أونلاين':'كود يدوي')+(l.plat?' · '+platName(l.plat):'')+'</span></div>'+(l.note?'<div class="kv"><span>ملاحظة</span><span>'+esc(l.note)+'</span></div>':'')+
-      (hs.length>1?'<p class="muted">المحل ده اتفعّل '+hs.length+' مرات على '+new Set(hs.map(h=>h.dev)).size+' جهاز.</p>':'')+
+    openModal('<h3><bdi>'+esc(l.shop)+'</bdi></h3><div class="kv"><span>'+t('التطبيق','App')+'</span><b>'+esc(prodName(l.product))+'</b></div><div class="kv"><span>'+t('رقم الجهاز','Device number')+'</span><b dir="ltr">'+esc(l.dev)+'</b></div>'+(l.phone?'<div class="kv"><span>'+t('الموبايل','Phone')+'</span><a href="tel:'+esc(l.phone)+'" dir="ltr">'+esc(l.phone)+'</a></div>':'')+
+      '<div class="kv"><span>'+t('التاريخ','Date')+'</span><span>'+esc(when(l.ts))+'</span></div><div class="kv"><span>'+t('الطريقة','Method')+'</span><span>'+(l.how==='online'?''+t('أونلاين','online')+'':''+t('كود يدوي','manual code')+'')+(l.plat?' · '+platName(l.plat):'')+'</span></div>'+(l.note?'<div class="kv"><span>'+t('ملاحظة','Note')+'</span><span>'+esc(l.note)+'</span></div>':'')+
+      (hs.length>1?'<p class="muted">'+(EN?'This shop was activated '+hs.length+' times on '+new Set(hs.map(h=>h.dev)).size+' device(s).':'المحل ده اتفعّل '+hs.length+' مرات على '+new Set(hs.map(h=>h.dev)).size+' جهاز.')+'</p>':'')+
       (l.code?'<textarea readonly class="code" id="cOut">'+esc(l.code)+'</textarea>':'')+
-      '<div class="btns"><button class="btn danger" data-a="dellog" data-id="'+l.id+'">حذف من السجل</button>'+(l.code?'<button class="btn" data-a="share" data-t="'+esc('كود تفعيل '+prodName(l.product)+' لـ '+l.shop+' (جهاز '+l.dev+'):\n'+l.code)+'">إرسال الكود</button>':'')+'</div>');return}
-  if(a==='dellog'){const ok=await ask('حذف التفعيل ده من السجل؟ الكود نفسه هيفضل شغال عند العميل.','حذف');if(!ok)return;S.log=S.log.filter(x=>x.id!==id);save();render();toast('اتحذف');return}
+      '<div class="btns"><button class="btn danger" data-a="dellog" data-id="'+l.id+'">'+t('حذف من السجل','Delete from log')+'</button>'+(l.code?'<button class="btn" data-a="share" data-t="'+esc(shareText(prodName(l.product),l.shop,l.dev,l.code))+'">'+t('إرسال الكود','Send the code')+'</button>':'')+'</div>');return}
+  if(a==='dellog'){const ok=await ask(''+t('حذف التفعيل ده من السجل؟ الكود نفسه هيفضل شغال عند العميل.','Delete this activation from the log? The code keeps working for the customer.')+'',''+t('حذف','Delete')+'');if(!ok)return;S.log=S.log.filter(x=>x.id!==id);save();render();toast(''+t('اتحذف','Deleted')+'');return}
   if(a==='openkey'){const p=S.products.find(x=>x.id===id);if(!p)return;
-    openModal('<h3>🔑 '+esc(p.name)+'</h3><p class="muted">المفتاح ده بيعمل أكواد تفعيل '+esc(p.name)+'. اتعمل بيه '+S.log.filter(l=>l.product===p.id).length+' تفعيل.</p><label>الاسم اللي يظهر هنا</label><input id="kName" value="'+esc(p.name)+'"><div class="btns"><button class="btn danger" data-a="delkey" data-id="'+p.id+'">مسح المفتاح</button><button class="btn" data-a="savekey" data-id="'+p.id+'">حفظ</button></div>');return}
+    openModal('<h3>🔑 '+esc(p.name)+'</h3><p class="muted">'+(EN?'This key makes '+esc(p.name)+' activation codes. Used for '+S.log.filter(l=>l.product===p.id).length+' activation(s).':'المفتاح ده بيعمل أكواد تفعيل '+esc(p.name)+'. اتعمل بيه '+S.log.filter(l=>l.product===p.id).length+' تفعيل.')+'</p><label>'+t('الاسم اللي يظهر هنا','Name shown here')+'</label><input id="kName" value="'+esc(p.name)+'"><div class="btns"><button class="btn danger" data-a="delkey" data-id="'+p.id+'">'+t('مسح المفتاح','Remove key')+'</button><button class="btn" data-a="savekey" data-id="'+p.id+'">'+t('حفظ','Save')+'</button></div>');return}
   if(a==='savekey'){const p=S.products.find(x=>x.id===id);p.name=$('#kName').value.trim()||p.name;save();closeModal();render();return}
-  if(a==='delkey'){const ok=await ask('تمسح المفتاح من الموبايل؟ مش هتقدر تعمل أكواد للتطبيق ده لحد ما تحمّل الملف تاني.','مسح');if(!ok)return;S.products=S.products.filter(x=>x.id!==id);save();render();return}
+  if(a==='delkey'){const ok=await ask(''+t('تمسح المفتاح من الموبايل؟ مش هتقدر تعمل أكواد للتطبيق ده لحد ما تحمّل الملف تاني.','Remove the key from this phone? You cannot make codes for this app until you load the file again.')+'',''+t('مسح','Remove')+'');if(!ok)return;S.products=S.products.filter(x=>x.id!==id);save();render();return}
   if(a==='export'){const o={keysBackup:1,ts:Date.now(),products:S.products,log:S.log},name='keys-backup-'+new Date().toISOString().slice(0,10)+'.json';
-    if(window.Android&&Android.saveFile){const w=Android.saveFile(name,JSON.stringify(o));toast(w?'اتحفظت في التنزيلات — فيها المفاتيح، خلّيها في مكان أمين':'مقدرتش أحفظ')}
+    if(window.Android&&Android.saveFile){const w=Android.saveFile(name,JSON.stringify(o));toast(w?''+t('اتحفظت في التنزيلات — فيها المفاتيح، خلّيها في مكان أمين','Saved in Downloads. It holds the keys; keep it somewhere safe')+'':''+t('مقدرتش أحفظ','Could not save')+'')}
     else{const u=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=name;l.click()}return}
 });
 
 window.onResumeApp=()=>{if(view==='req')refresh(true)};
 window.onUnlock=()=>{if(view==='req')refresh(true)};
 window.onDeviceTheme=()=>applyTheme();
-window.__app={go,view:()=>view,isMore:()=>view==='more',screens:()=>[['req','الطلبات',vReq],['new','كود جديد',vNew],['log','السجل',vLog],['settings','الإعدادات',vSettings]],mk:{reload(){S=load();render()}}};
+window.__app={go,view:()=>view,isMore:()=>view==='more',screens:()=>[['req',''+t('الطلبات','Requests')+'',vReq],['new',''+t('كود جديد','New code')+'',vNew],['log',''+t('السجل','Log')+'',vLog],['settings',''+t('الإعدادات','Settings')+'',vSettings]],mk:{reload(){S=load();render()}}};
+try{window.Android&&Android.setLang&&Android.setLang(EN?'en':'ar')}catch(e){}
+if(EN){$('#back').setAttribute('aria-label','Back');$('#mkxSearch').setAttribute('aria-label','Search');$('#gear').setAttribute('aria-label','Settings');$('#tabs').setAttribute('aria-label','Sections')}
 applyTheme();buildTabs();try{history.replaceState({v:'req'},'')}catch(e){}render();refresh(true);
 })();
 </script>
